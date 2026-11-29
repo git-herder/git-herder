@@ -73,6 +73,18 @@ func TestFilterGitHubAndGitLab(t *testing.T) {
 	if len(late) != 0 {
 		t.Fatal("late drops missing branch")
 	}
+	diffed := []card.Card{
+		{Name: "yes", HasDiff: true},
+		{Name: "no", HasDiff: false},
+	}
+	kept := filterLate(resolved.UpstreamGitHub, diffed, scm.Criteria{Diff: &scm.RefDiff{Source: "a", Target: "b", Mode: scm.DiffCommit}}, []scm.Enricher{idJob("hasDiff")})
+	if len(kept) != 1 || kept[0].Name != "yes" {
+		t.Fatalf("%+v", kept)
+	}
+	earlyDiff := filterEarly(resolved.UpstreamGitHub, diffed, scm.Criteria{Diff: &scm.RefDiff{Source: "a", Target: "b", Mode: scm.DiffDirect}}, []scm.Enricher{idJob("hasDiff")})
+	if len(earlyDiff) != 2 {
+		t.Fatalf("early waits for compare, %+v", earlyDiff)
+	}
 }
 
 type idJob string

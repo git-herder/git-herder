@@ -112,6 +112,14 @@ func TestValidateShape(t *testing.T) {
 	if err := conflict.ValidateShape(resolved.UpstreamGitHub); err == nil {
 		t.Fatal("has-branch conflicts with scm-search")
 	}
+	onlyDiff := Criteria{Diff: &RefDiff{Source: "a", Target: "b", Mode: DiffDirect}}
+	if !onlyDiff.HasCriterion() || onlyDiff.GitHubHasQueryFragment() {
+		t.Fatal("has-diff is a criterion and not a search fragment")
+	}
+	diffConflict := Criteria{Search: true, Diff: onlyDiff.Diff, SearchPairs: []SearchPair{{Key: "q", Value: "x"}}}
+	if err := diffConflict.ValidateShape(resolved.UpstreamGitHub); err == nil {
+		t.Fatal("has-diff conflicts with scm-search")
+	}
 	if len(Criteria{Tags: []TagFilter{{Name: "a"}, {Name: "b", Absent: true}}}.PresenceTags()) != 1 {
 		t.Fatal("presence")
 	}
@@ -142,6 +150,23 @@ func TestParseBranchNames(t *testing.T) {
 	kept, err := ParseBranchNames([]string{" foo bar "})
 	if err != nil || len(kept) != 1 || kept[0] != "foo bar" {
 		t.Fatalf("%#v %v", kept, err)
+	}
+}
+
+func TestParseRefDiff(t *testing.T) {
+	t.Parallel()
+	direct, err := ParseRefDiff("  release/1.2..main  ")
+	if err != nil || direct.Source != "release/1.2" || direct.Target != "main" || direct.Mode != DiffDirect {
+		t.Fatalf("%+v %v", direct, err)
+	}
+	commit, err := ParseRefDiff(" a ... b ")
+	if err != nil || commit.Source != "a" || commit.Target != "b" || commit.Mode != DiffCommit {
+		t.Fatalf("%+v %v", commit, err)
+	}
+	for _, raw := range []string{"", "main", "a..", "..b", "a....b", "a..b..c", "a...b...c", "a..b...c"} {
+		if _, err = ParseRefDiff(raw); err == nil {
+			t.Fatalf("accepted %q", raw)
+		}
 	}
 }
 

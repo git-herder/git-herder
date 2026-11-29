@@ -31,6 +31,23 @@ type SearchPair struct {
 	Value string
 }
 
+// DiffMode — какой разделитель задал --has-diff.
+type DiffMode int
+
+const (
+	// DiffDirect — две точки: прямое сравнение деревьев.
+	DiffDirect DiffMode = iota + 1
+	// DiffCommit — три точки: рефы не указывают на один коммит.
+	DiffCommit
+)
+
+// RefDiff — одна пара рефов после разбора --has-diff.
+type RefDiff struct {
+	Source string
+	Target string
+	Mode   DiffMode
+}
+
 // Criteria — итог резолва переносимых и extension-параметров отбора.
 type Criteria struct {
 	Paths              []string
@@ -38,6 +55,7 @@ type Criteria struct {
 	Tags               []TagFilter
 	Attrs              []AttrFilter
 	Branches           []string
+	Diff               *RefDiff
 	Search             bool
 	SearchPairs        []SearchPair
 	Scope              resolved.SelectionScope
@@ -52,7 +70,7 @@ func (c Criteria) HasCriterion() bool {
 	if c.Search {
 		return true
 	}
-	return len(c.Paths)+len(c.Names)+len(c.Tags)+len(c.Attrs)+len(c.Branches) > 0
+	return len(c.Paths)+len(c.Names)+len(c.Tags)+len(c.Attrs)+len(c.Branches) > 0 || c.Diff != nil
 }
 
 // GitHubHasQueryFragment — есть фрагмент для Search q (qp, qn или qa с =).
@@ -113,6 +131,46 @@ func ParseBranchNames(raw []string) (names []string, err error) {
 		out = append(out, name)
 	}
 	return out, nil
+}
+
+// ParseRefDiff разбирает одно значение --has-diff.
+// Ровно одна серия из двух или трёх точек; стороны после снятия краёв непусты.
+func ParseRefDiff(raw string) (diff RefDiff, err error) {
+	leave := logging.Enter("raw", raw)
+	defer func() { leave("source", diff.Source, "target", diff.Target, "mode", diff.Mode, "err", err) }()
+	s := strings.TrimSpace(raw)
+	type dotRun struct {
+		start int
+		n     int
+	}
+	var runs []dotRun
+	for i := 0; i < len(s); {
+		if s[i] != '.' {
+			i++
+			continue
+		}
+		j := i
+		for j < len(s) && s[j] == '.' {
+			j++
+		}
+		if j-i >= 2 {
+			runs = append(runs, dotRun{start: i, n: j - i})
+		}
+		i = j
+	}
+	if len(runs) != 1 || (runs[0].n != 2 && runs[0].n != 3) {
+		return RefDiff{}, fmt.Errorf("invalid --has-diff %q", raw)
+	}
+	source := strings.TrimSpace(s[:runs[0].start])
+	target := strings.TrimSpace(s[runs[0].start+runs[0].n:])
+	if source == "" || target == "" {
+		return RefDiff{}, fmt.Errorf("invalid --has-diff %q", raw)
+	}
+	mode := DiffCommit
+	if runs[0].n == 2 {
+		mode = DiffDirect
+	}
+	return RefDiff{Source: source, Target: target, Mode: mode}, nil
 }
 
 // ParseTag разбирает одно значение --qt.
@@ -205,8 +263,8 @@ func (c *Criteria) ValidateShape(up resolved.Upstream) (err error) {
 	}
 	leave := logging.Enter("upstream", up, "search", search)
 	defer func() { leave("err", err) }()
-	if c.Search && (len(c.Paths)+len(c.Names)+len(c.Tags)+len(c.Attrs)+len(c.Branches) > 0) {
-		return fmt.Errorf("scm-search cannot be combined with --qp, --qn, --qt, --qa, or --has-branch")
+	if c.Search && (len(c.Paths)+len(c.Names)+len(c.Tags)+len(c.Attrs)+len(c.Branches) > 0 || c.Diff != nil) {
+		return fmt.Errorf("scm-search cannot be combined with --qp, --qn, --qt, --qa, --has-branch, or --has-diff")
 	}
 	switch up {
 	case resolved.UpstreamGitHub:

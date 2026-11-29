@@ -45,6 +45,7 @@ func Register(root *cobra.Command) {
 	fs.StringArray("qt", nil, "Tag criterion (repeatable)")
 	fs.StringArray("qa", nil, "Attribute criterion (repeatable)")
 	fs.StringArray("has-branch", nil, "Repository branch criterion (repeatable)")
+	fs.StringArray("has-diff", nil, "Repository ref difference criterion (single value, source..target or source...target)")
 	fs.StringArray("scm-search", nil, "SCM-native search (single flag, space-separated key=value pairs)")
 	fs.String("scope", "", "Enumeration scope: affiliated or all")
 	fs.Bool("include-inactive", false, "GitLab: include inactive projects")

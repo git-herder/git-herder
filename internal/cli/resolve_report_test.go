@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/git-herder/git-herder/internal/resolved"
+	"github.com/git-herder/git-herder/internal/scm"
 )
 
 func reportCmd() *cobra.Command {
@@ -18,6 +19,7 @@ func reportCmd() *cobra.Command {
 	fs.StringArray("qt", nil, "")
 	fs.StringArray("qa", nil, "")
 	fs.StringArray("has-branch", nil, "")
+	fs.StringArray("has-diff", nil, "")
 	fs.StringArray("scm-search", nil, "")
 	fs.String("scope", "", "")
 	fs.Bool("include-inactive", false, "")
@@ -131,6 +133,37 @@ func TestResolveReportFromArgvAndProfile(t *testing.T) {
 	cmd = reportCmd()
 	if _, err := ResolveReport(cmd, nil); err != nil {
 		t.Fatal(err)
+	}
+	cmd = reportCmd()
+	if err := cmd.ParseFlags([]string{"--has-diff", " release/1.2..main "}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = ResolveReport(cmd, map[string]any{"report": map[string]any{"has-diff": "from...profile"}})
+	if err != nil || got.Criteria.Diff == nil || got.Criteria.Diff.Source != "release/1.2" || got.Criteria.Diff.Mode != scm.DiffDirect {
+		t.Fatalf("%v %+v", err, got.Criteria.Diff)
+	}
+	cmd = reportCmd()
+	got, err = ResolveReport(cmd, map[string]any{"report": map[string]any{"has-diff": "test...master"}})
+	if err != nil || got.Criteria.Diff == nil || got.Criteria.Diff.Target != "master" || got.Criteria.Diff.Mode != scm.DiffCommit {
+		t.Fatalf("%v %+v", err, got.Criteria.Diff)
+	}
+	cmd = reportCmd()
+	if _, err := ResolveReport(cmd, map[string]any{"report": map[string]any{"has-diff": []any{"a..b"}}}); err == nil {
+		t.Fatal("profile array")
+	}
+	cmd = reportCmd()
+	if err := cmd.ParseFlags([]string{"--has-diff", "a..b", "--has-diff", "c...d"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveReport(cmd, nil); err == nil {
+		t.Fatal("repeat")
+	}
+	cmd = reportCmd()
+	if err := cmd.ParseFlags([]string{"--has-diff", "a....b"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveReport(cmd, nil); err == nil {
+		t.Fatal("four dots")
 	}
 
 	abs := filepath.Join(t.TempDir(), "r.json")

@@ -23,7 +23,7 @@ func TestBranchesJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(b)
-	if !strings.Contains(text, `"branches":[]`) {
+	if !strings.Contains(text, `"branches":[]`) || !strings.Contains(text, `"hasDiff":false`) {
 		t.Fatalf("%s", text)
 	}
 	c.SetBranches([]string{"main"})

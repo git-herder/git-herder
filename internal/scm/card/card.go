@@ -75,6 +75,7 @@ type Card struct {
 	Labels      []string       `json:"labels"`
 	Properties  map[string]any `json:"properties"`
 	Branches    []string       `json:"branches"`
+	HasDiff     bool           `json:"hasDiff"`
 }
 
 // EmptyProperties возвращает пустой объект properties.
@@ -104,6 +105,11 @@ func (c *Card) SetProperties(props map[string]any) {
 		props = EmptyProperties()
 	}
 	c.Properties = props
+}
+
+// SetHasDiff полностью заменяет признак различия пары рефов.
+func (c *Card) SetHasDiff(v bool) {
+	c.HasDiff = v
 }
 
 // SetBranches полностью заменяет имена веток.

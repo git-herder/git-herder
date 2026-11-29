@@ -169,6 +169,9 @@ func (f *ClientFactory) enrichers(t *scmhttp.Transport, cfg conn.Config, crit sc
 		if len(crit.Branches) > 0 {
 			jobs = append(jobs, github.NewBranchesEnricher(t, cfg.Host, crit.Branches))
 		}
+		if crit.Diff != nil {
+			jobs = append(jobs, github.NewCompareEnricher(t, cfg.Host, *crit.Diff))
+		}
 	case resolved.UpstreamGitLab:
 		if len(crit.Tags) > 0 {
 			jobs = append(jobs, gitlab.NewLabelsEnricher(t, cfg.Host))
@@ -178,6 +181,9 @@ func (f *ClientFactory) enrichers(t *scmhttp.Transport, cfg conn.Config, crit sc
 		}
 		if len(crit.Branches) > 0 {
 			jobs = append(jobs, gitlab.NewBranchesEnricher(t, cfg.Host, crit.Branches))
+		}
+		if crit.Diff != nil {
+			jobs = append(jobs, gitlab.NewCompareEnricher(t, cfg.Host, *crit.Diff))
 		}
 	}
 	return jobs

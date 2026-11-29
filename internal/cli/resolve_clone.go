@@ -175,6 +175,10 @@ func resolveCriteria(flags *pflag.FlagSet, cmd *cobra.Command, doc map[string]an
 	if err != nil {
 		return out, err
 	}
+	out.Diff, err = resolveRefDiff(flags, cmd, doc, leaf)
+	if err != nil {
+		return out, err
+	}
 
 	searchRaw, searchSet, err := resolveSearch(flags, cmd, doc, leaf)
 	if err != nil {
@@ -253,6 +257,41 @@ func resolveBranchNames(flags interface {
 		return nil, fmt.Errorf("invalid --has-branch")
 	}
 	return names, nil
+}
+
+// resolveRefDiff читает --has-diff: одно значение, argv целиком заменяет профиль.
+// Повтор флага и массив в профиле — ошибка разбора.
+func resolveRefDiff(flags interface {
+	Changed(string) bool
+	GetStringArray(string) ([]string, error)
+}, cmd *cobra.Command, doc map[string]any, leaf string) (*scm.RefDiff, error) {
+	if flags.Changed("has-diff") {
+		vals, err := flags.GetStringArray("has-diff")
+		if err != nil {
+			return nil, err
+		}
+		if len(vals) != 1 {
+			return nil, fmt.Errorf("invalid --has-diff")
+		}
+		diff, err := scm.ParseRefDiff(vals[0])
+		if err != nil {
+			return nil, err
+		}
+		return &diff, nil
+	}
+	raw, ok := lookupProfileValue(doc, cmd, leaf, "has-diff")
+	if !ok {
+		return nil, nil
+	}
+	text, ok := raw.(string)
+	if !ok {
+		return nil, fmt.Errorf("invalid --has-diff")
+	}
+	diff, err := scm.ParseRefDiff(text)
+	if err != nil {
+		return nil, err
+	}
+	return &diff, nil
 }
 
 // ValidateGitOpts запрещает аргументы git, которые подменяют каталог, адрес или учётные данные.

@@ -119,6 +119,9 @@ func dropReason(up resolved.Upstream, c card.Card, crit scm.Criteria, pending ma
 	if fieldOn("branches", pending, ph) && !matchBranches(c.Branches, crit.Branches) {
 		return "branch"
 	}
+	if fieldOn("hasDiff", pending, ph) && crit.Diff != nil && !c.HasDiff {
+		return "diff"
+	}
 	return ""
 }
 
