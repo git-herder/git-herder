@@ -24,6 +24,9 @@ type PublishSettings struct {
 	Root             string
 	QN               []string
 	QP               []string
+	HasBranch        []string
+	HasDiff          *RefDiff
+	IsOn             string
 	PathAttribute    string
 	PathAttributeSet bool
 	LeafName         bool
@@ -62,6 +65,10 @@ func ResolvePublish(cmd *cobra.Command, args []string, doc map[string]any) (out 
 		return out, err
 	}
 	out.QP, err = resolveStringList(flags, cmd, doc, leaf, "qp")
+	if err != nil {
+		return out, err
+	}
+	out.HasBranch, out.HasDiff, out.IsOn, err = resolveBranchState(flags, cmd, doc, leaf)
 	if err != nil {
 		return out, err
 	}

@@ -14,6 +14,9 @@ type SyncSettings struct {
 	Branch      string
 	QN          []string
 	QP          []string
+	HasBranch   []string
+	HasDiff     *RefDiff
+	IsOn        string
 	Remote      string
 	Interactive bool
 	All         bool
@@ -27,6 +30,9 @@ func ResolveSync(cmd *cobra.Command, args []string, doc map[string]any) (out Syn
 	defer func() {
 		leave(
 			"branch", out.Branch,
+			"hasBranch", len(out.HasBranch),
+			"hasDiff", out.HasDiff != nil,
+			"isOn", out.IsOn,
 			"remote", out.Remote,
 			"interactive", out.Interactive,
 			"all", out.All,
@@ -47,6 +53,10 @@ func ResolveSync(cmd *cobra.Command, args []string, doc map[string]any) (out Syn
 		return out, err
 	}
 	out.QP, err = resolveStringList(flags, cmd, doc, leaf, "qp")
+	if err != nil {
+		return out, err
+	}
+	out.HasBranch, out.HasDiff, out.IsOn, err = resolveBranchState(flags, cmd, doc, leaf)
 	if err != nil {
 		return out, err
 	}

@@ -44,6 +44,7 @@ func Register(root *cobra.Command) {
 	fs := cmd.Flags()
 	fs.StringArray("qp", nil, "Working-copy path criterion (repeatable)")
 	fs.StringArray("qn", nil, "Working-copy name criterion (repeatable)")
+	cli.AddBranchFlags(fs)
 	fs.String("path-attribute", "", "GitHub custom property: relative path of the working copy")
 	fs.Bool("leaf-name", false, "On a flat SCM, use only the directory name as the repository name")
 	fs.String("remote", "origin", "Remote name to bind")
@@ -179,10 +180,15 @@ func run(cmd *cobra.Command, args []string, ui *console.UI) (err error) {
 		}
 		rt.Trace.Logger("cli.publish").Info(redact.String(text), "reason", "git")
 	}
-	copies, err := newResolver().
-		Workspace(g.Workspace).
-		Path(settings.QP...).
-		Name(settings.QN...).
+	copies, err := cli.ApplyBranchCriteria(
+		newResolver().
+			Workspace(g.Workspace).
+			Path(settings.QP...).
+			Name(settings.QN...),
+		settings.HasBranch,
+		settings.HasDiff,
+		settings.IsOn,
+	).
 		NoRemoteOnHost(host).
 		Log(logf).
 		Interactive(settings.Interactive).

@@ -77,6 +77,9 @@ var longPrefixFlags = map[string]flagSpec{
 	"help":            {help: true},
 	"qn":              {value: true},
 	"qp":              {value: true},
+	"has-branch":      {value: true},
+	"has-diff":        {value: true},
+	"is-on":           {value: true},
 	"interactive":     {},
 	"all":             {all: true},
 }

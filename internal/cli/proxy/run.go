@@ -26,6 +26,7 @@ func AddFlags(cmd *cobra.Command) {
 	fs := cmd.Flags()
 	fs.StringArray("qn", nil, "Working-copy name criterion (repeatable)")
 	fs.StringArray("qp", nil, "Working-copy path criterion (repeatable)")
+	cli.AddBranchFlags(fs)
 	fs.BoolP("interactive", "i", false, "Choose working copies after the filters")
 	fs.BoolP("all", "A", false, "Do not ask for confirmation above the mass threshold")
 }
@@ -82,10 +83,22 @@ func Run(cmd *cobra.Command, tail []string, verb string, ui *console.UI) (err er
 	if statErr != nil || !st.IsDir() {
 		return fail(ui, fmt.Errorf("workspace %s is not a directory", g.Workspace))
 	}
-	copies, err := newResolver().
-		Workspace(g.Workspace).
-		Path(settings.QP...).
-		Name(settings.QN...).
+	logf := func(text string) {
+		if rt.Trace == nil || strings.TrimSpace(text) == "" {
+			return
+		}
+		rt.Trace.Logger("cli.proxy").Info(redact.String(text), "reason", "git")
+	}
+	copies, err := cli.ApplyBranchCriteria(
+		newResolver().
+			Workspace(g.Workspace).
+			Path(settings.QP...).
+			Name(settings.QN...),
+		settings.HasBranch,
+		settings.HasDiff,
+		settings.IsOn,
+	).
+		Log(logf).
 		Interactive(settings.Interactive).
 		Picker(asPicker(ui)).
 		Find(context.Background())
@@ -118,12 +131,6 @@ func Run(cmd *cobra.Command, tail []string, verb string, ui *console.UI) (err er
 			return fail(ui, err)
 		}
 		jobs = append(jobs, copyJob{dir: c.Dir, rel: rel, name: name, path: path})
-	}
-	logf := func(text string) {
-		if rt.Trace == nil || strings.TrimSpace(text) == "" {
-			return
-		}
-		rt.Trace.Logger("cli.proxy").Info(redact.String(text), "reason", "git")
 	}
 	auth := gitexec.HTTPSAuth{Token: g.GitHTTPSToken, Upstream: upstreamName(g.Upstream)}
 	steps := console.NewGitStep(os.Stderr, term.IsTerminal(int(os.Stderr.Fd())), len(jobs))

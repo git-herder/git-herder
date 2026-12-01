@@ -62,6 +62,14 @@ func (switchWorkspaceGit) RemotePushURL(context.Context, string, string) (string
 	return "", true, "", nil
 }
 
+func (switchWorkspaceGit) RevParseCommit(context.Context, string, string) (string, gitexec.Result, error) {
+	return "", gitexec.Result{}, nil
+}
+
+func (switchWorkspaceGit) DiffQuiet(context.Context, string, string, string) (gitexec.Result, error) {
+	return gitexec.Result{}, nil
+}
+
 func makeCopy(t *testing.T, root, rel string) {
 	t.Helper()
 	dir := root

@@ -11,6 +11,7 @@ func publishCmd() *cobra.Command {
 	fs := cmd.Flags()
 	fs.StringArray("qp", nil, "")
 	fs.StringArray("qn", nil, "")
+	AddBranchFlags(fs)
 	fs.String("path-attribute", "", "")
 	fs.Bool("leaf-name", false, "")
 	fs.String("remote", "origin", "")

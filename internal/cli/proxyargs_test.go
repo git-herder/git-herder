@@ -44,6 +44,17 @@ func TestPrepareProxyArgsExamples(t *testing.T) {
 			all:  []string{"-A"},
 		},
 		{
+			name: "branch state stays in prefix",
+			in:   []string{"pull", "--has-branch", "feature/foo", "--has-diff=test..master", "--is-on", "develop", "--rebase"},
+			out:  []string{"pull", "--has-branch", "feature/foo", "--has-diff=test..master", "--is-on", "develop", "--", "--rebase"},
+			tail: []string{"--rebase"},
+		},
+		{
+			name:    "has-branch needs a value",
+			in:      []string{"pull", "--has-branch"},
+			wantErr: true,
+		},
+		{
 			name: "pull rebase tail",
 			in:   []string{"pull", "-w", "~/src", "--qn", "^api-", "--rebase", "origin", "main"},
 			out:  []string{"pull", "-w", "~/src", "--qn", "^api-", "--", "--rebase", "origin", "main"},

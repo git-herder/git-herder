@@ -95,6 +95,65 @@ func remoteMissesHost(ctx context.Context, git GitExecutor, log func(string), di
 	return true, nil
 }
 
+// keepHasDiff — есть ли непустое различие пары рефов.
+// Сначала каждая сторона разворачивается в один коммит. Ненулевой код этого
+// вызова отбрасывает копию. Пустой идентификатор и сбой запуска — ошибка.
+// Режим .. сравнивает деревья. Режим ... сравнивает идентификаторы.
+func keepHasDiff(ctx context.Context, git GitExecutor, log func(string), dir, source, target string, mode DiffMode) (keep bool, err error) {
+	leave := logging.Enter("source", source, "target", target, "mode", mode)
+	defer func() { leave("keep", keep, "err", err) }()
+
+	src, res, err := git.RevParseCommit(ctx, dir, source)
+	logResult(log, res)
+	if err != nil {
+		return false, err
+	}
+	if res.Exit != 0 {
+		return false, nil
+	}
+	if src == "" {
+		return false, emptyCommitID(res)
+	}
+	dst, res, err := git.RevParseCommit(ctx, dir, target)
+	logResult(log, res)
+	if err != nil {
+		return false, err
+	}
+	if res.Exit != 0 {
+		return false, nil
+	}
+	if dst == "" {
+		return false, emptyCommitID(res)
+	}
+	if mode == DiffCommit {
+		return src != dst, nil
+	}
+	if mode != DiffDirect {
+		return false, fmt.Errorf("invalid diff mode")
+	}
+	res, err = git.DiffQuiet(ctx, dir, src, dst)
+	logResult(log, res)
+	if err != nil && res.Exit == 0 {
+		return false, err
+	}
+	switch res.Exit {
+	case 0:
+		return false, nil
+	case 1:
+		return true, nil
+	default:
+		return false, criterionExit(res)
+	}
+}
+
+func emptyCommitID(res gitexec.Result) error {
+	text := strings.TrimSpace(res.Stderr)
+	if text == "" {
+		return fmt.Errorf("git rev-parse: empty commit id")
+	}
+	return fmt.Errorf("git rev-parse: empty commit id: %s", text)
+}
+
 func criterionExit(res gitexec.Result) error {
 	text := strings.TrimSpace(res.Stderr)
 	if text == "" {

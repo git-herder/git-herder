@@ -11,6 +11,7 @@ func mergeCmd() *cobra.Command {
 	fs := cmd.Flags()
 	fs.StringArray("qn", nil, "")
 	fs.StringArray("qp", nil, "")
+	AddBranchFlags(fs)
 	fs.String("remote", "origin", "")
 	fs.BoolP("interactive", "i", false, "")
 	fs.BoolP("all", "A", false, "")

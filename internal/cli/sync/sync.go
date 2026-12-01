@@ -40,6 +40,7 @@ func Register(root *cobra.Command) {
 	fs := cmd.Flags()
 	fs.StringArray("qn", nil, "Working-copy name criterion (repeatable)")
 	fs.StringArray("qp", nil, "Working-copy path criterion (repeatable)")
+	cli.AddBranchFlags(fs)
 	fs.String("remote", "origin", "Remote name for pull and push")
 	fs.BoolP("interactive", "i", false, "Choose working copies after the filters")
 	fs.BoolP("all", "A", false, "Do not ask for confirmation above the mass threshold")
@@ -92,10 +93,15 @@ func run(cmd *cobra.Command, args []string, ui *console.UI) (err error) {
 		}
 		rt.Trace.Logger("cli.sync").Info(redact.String(text), "reason", "git")
 	}
-	copies, err := newResolver().
-		Workspace(g.Workspace).
-		Path(settings.QP...).
-		Name(settings.QN...).
+	copies, err := cli.ApplyBranchCriteria(
+		newResolver().
+			Workspace(g.Workspace).
+			Path(settings.QP...).
+			Name(settings.QN...),
+		settings.HasBranch,
+		settings.HasDiff,
+		settings.IsOn,
+	).
 		OnBranch(settings.Branch).
 		Log(logf).
 		Interactive(settings.Interactive).

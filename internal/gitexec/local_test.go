@@ -146,4 +146,36 @@ func TestLocalFakeGit(t *testing.T) {
 	if err != nil || !strings.Contains(res.Stderr, "branch -d -q -- feature") {
 		t.Fatalf("%q %v", res.Stderr, err)
 	}
+
+	t.Setenv("GITHERD_FAKE_GIT_CODE", "0")
+	t.Setenv("GITHERD_FAKE_GIT_STDOUT", "abc123")
+	oid, res, err = RevParseCommit(ctx, work, "-feature")
+	if err != nil || oid != "abc123" || !strings.Contains(res.Stderr, "rev-parse --verify --quiet -- -feature^{commit}") {
+		t.Fatalf("oid=%q err=%v stderr=%q", oid, err, res.Stderr)
+	}
+	t.Setenv("GITHERD_FAKE_GIT_CODE", "1")
+	t.Setenv("GITHERD_FAKE_GIT_STDOUT", "")
+	oid, res, err = RevParseCommit(ctx, work, "missing")
+	if err != nil || oid != "" || res.Exit != 1 {
+		t.Fatalf("oid=%q exit=%d err=%v", oid, res.Exit, err)
+	}
+	t.Setenv("GITHERD_FAKE_GIT_CODE", "0")
+	res, err = DiffQuiet(ctx, work, "aaa", "bbb")
+	if err != nil || res.Exit != 0 || !strings.Contains(res.Stderr, "diff --quiet aaa bbb --") {
+		t.Fatalf("exit=%d err=%v stderr=%q", res.Exit, err, res.Stderr)
+	}
+	t.Setenv("GITHERD_FAKE_GIT_CODE", "1")
+	res, err = DiffQuiet(ctx, work, "aaa", "bbb")
+	if err == nil || res.Exit != 1 {
+		t.Fatalf("exit=%d err=%v", res.Exit, err)
+	}
+}
+
+func TestCommitIDStripsOneNewline(t *testing.T) {
+	if commitID("abc\n") != "abc" || commitID("abc\r\n") != "abc" || commitID("abc") != "abc" {
+		t.Fatalf("one newline: %q %q %q", commitID("abc\n"), commitID("abc\r\n"), commitID("abc"))
+	}
+	if commitID("abc\n\n") != "abc\n" || commitID("") != "" || commitID("abc \n") != "abc " {
+		t.Fatalf("keep the rest: %q %q %q", commitID("abc\n\n"), commitID(""), commitID("abc \n"))
+	}
 }

@@ -17,6 +17,9 @@ type MergeSettings struct {
 	ToSet       bool
 	QN          []string
 	QP          []string
+	HasBranch   []string
+	HasDiff     *RefDiff
+	IsOn        string
 	Remote      string
 	Interactive bool
 	All         bool
@@ -64,6 +67,10 @@ func ResolveMerge(cmd *cobra.Command, args []string, doc map[string]any) (out Me
 		return out, err
 	}
 	out.QP, err = resolveStringList(flags, cmd, doc, leaf, "qp")
+	if err != nil {
+		return out, err
+	}
+	out.HasBranch, out.HasDiff, out.IsOn, err = resolveBranchState(flags, cmd, doc, leaf)
 	if err != nil {
 		return out, err
 	}

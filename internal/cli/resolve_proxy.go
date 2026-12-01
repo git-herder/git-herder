@@ -7,6 +7,9 @@ import "github.com/spf13/cobra"
 type ProxySettings struct {
 	QN          []string
 	QP          []string
+	HasBranch   []string
+	HasDiff     *RefDiff
+	IsOn        string
 	Interactive bool
 	All         bool
 	// AllFromArgv истинно, когда argv включил all, а не только профиль.
@@ -22,6 +25,10 @@ func ResolveProxy(cmd *cobra.Command, doc map[string]any) (out ProxySettings, er
 		return out, err
 	}
 	out.QP, err = resolveStringList(flags, cmd, doc, leaf, "qp")
+	if err != nil {
+		return out, err
+	}
+	out.HasBranch, out.HasDiff, out.IsOn, err = resolveBranchState(flags, cmd, doc, leaf)
 	if err != nil {
 		return out, err
 	}

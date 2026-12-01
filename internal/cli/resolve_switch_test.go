@@ -11,6 +11,7 @@ func switchCmd() *cobra.Command {
 	fs := cmd.Flags()
 	fs.StringArray("qn", nil, "")
 	fs.StringArray("qp", nil, "")
+	AddBranchFlags(fs)
 	fs.BoolP("interactive", "i", false, "")
 	fs.BoolP("all", "A", false, "")
 	fs.BoolP("create", "c", false, "")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/git-herder/git-herder/internal/gitexec"
@@ -22,6 +23,12 @@ type fakeGit struct {
 	symRes   gitexec.Result
 	symErr   error
 	symCalls int
+
+	// RevParseCommit / DiffQuiet
+	commits    []commitReply
+	commitRevs []string
+	diffs      []diffReply
+	diffArgs   []string
 
 	// RemoteNames / RemoteURL / RemotePushURL
 	names     []string
@@ -45,6 +52,37 @@ func (f *fakeGit) VerifyQuiet(context.Context, string, string) (bool, gitexec.Re
 func (f *fakeGit) SymbolicHead(context.Context, string) (string, gitexec.Result, error) {
 	f.symCalls++
 	return f.symName, f.symRes, f.symErr
+}
+
+type commitReply struct {
+	oid string
+	res gitexec.Result
+	err error
+}
+
+type diffReply struct {
+	res gitexec.Result
+	err error
+}
+
+func (f *fakeGit) RevParseCommit(_ context.Context, _, rev string) (string, gitexec.Result, error) {
+	f.commitRevs = append(f.commitRevs, rev)
+	if len(f.commits) == 0 {
+		return "", gitexec.Result{}, errors.New("unexpected rev-parse")
+	}
+	reply := f.commits[0]
+	f.commits = f.commits[1:]
+	return reply.oid, reply.res, reply.err
+}
+
+func (f *fakeGit) DiffQuiet(_ context.Context, _, source, target string) (gitexec.Result, error) {
+	f.diffArgs = append(f.diffArgs, source+" "+target)
+	if len(f.diffs) == 0 {
+		return gitexec.Result{}, errors.New("unexpected diff")
+	}
+	reply := f.diffs[0]
+	f.diffs = f.diffs[1:]
+	return reply.res, reply.err
 }
 
 func (f *fakeGit) RemoteNames(context.Context, string) ([]string, gitexec.Result, error) {
@@ -335,6 +373,195 @@ func TestHasBranchRepeat(t *testing.T) {
 	}
 }
 
+func TestHasDiff(t *testing.T) {
+	root := t.TempDir()
+	makeRepo(t, root)
+	both := []commitReply{
+		{oid: "aaa", res: gitexec.Result{Exit: 0, Stdout: "aaa\n"}},
+		{oid: "bbb", res: gitexec.Result{Exit: 0, Stdout: "bbb\n"}},
+	}
+	cases := []struct {
+		name    string
+		git     *fakeGit
+		mode    DiffMode
+		keep    bool
+		fail    bool
+		commits int
+		diffs   int
+		text    string
+	}{
+		{
+			name:    "source нет",
+			git:     &fakeGit{commits: []commitReply{{res: gitexec.Result{Exit: 1}}}},
+			mode:    DiffDirect,
+			commits: 1,
+		},
+		{
+			name:    "source иной код",
+			git:     &fakeGit{commits: []commitReply{{res: gitexec.Result{Exit: 128}}}},
+			mode:    DiffDirect,
+			commits: 1,
+		},
+		{
+			name:    "source пустой stdout",
+			git:     &fakeGit{commits: []commitReply{{res: gitexec.Result{Exit: 0}}}},
+			mode:    DiffDirect,
+			fail:    true,
+			commits: 1,
+			text:    "empty commit id",
+		},
+		{
+			name:    "source сбой запуска",
+			git:     &fakeGit{commits: []commitReply{{err: errors.New("git not found")}}},
+			mode:    DiffDirect,
+			fail:    true,
+			commits: 1,
+			text:    "git not found",
+		},
+		{
+			name: "target нет",
+			git: &fakeGit{commits: []commitReply{
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+				{res: gitexec.Result{Exit: 1}},
+			}},
+			mode:    DiffDirect,
+			commits: 2,
+		},
+		{
+			name: "target пустой stdout",
+			git: &fakeGit{commits: []commitReply{
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+				{res: gitexec.Result{Exit: 0, Stderr: "blank"}},
+			}},
+			mode:    DiffCommit,
+			fail:    true,
+			commits: 2,
+			text:    "blank",
+		},
+		{
+			name: "деревья совпали",
+			git: &fakeGit{
+				commits: append([]commitReply{}, both...),
+				diffs:   []diffReply{{res: gitexec.Result{Exit: 0}}},
+			},
+			mode:    DiffDirect,
+			commits: 2,
+			diffs:   1,
+		},
+		{
+			name: "деревья различаются",
+			git: &fakeGit{
+				commits: append([]commitReply{}, both...),
+				diffs: []diffReply{{
+					res: gitexec.Result{Exit: 1, Stderr: "diff\n"},
+					err: errors.New("git diff"),
+				}},
+			},
+			mode:    DiffDirect,
+			keep:    true,
+			commits: 2,
+			diffs:   1,
+		},
+		{
+			name: "diff иной код",
+			git: &fakeGit{
+				commits: append([]commitReply{}, both...),
+				diffs:   []diffReply{{res: gitexec.Result{Exit: 129, Stderr: "fatal: bad"}}},
+			},
+			mode:    DiffDirect,
+			fail:    true,
+			commits: 2,
+			diffs:   1,
+			text:    "fatal: bad",
+		},
+		{
+			name: "diff сбой запуска",
+			git: &fakeGit{
+				commits: append([]commitReply{}, both...),
+				diffs:   []diffReply{{err: errors.New("git not found")}},
+			},
+			mode:    DiffDirect,
+			fail:    true,
+			commits: 2,
+			diffs:   1,
+			text:    "git not found",
+		},
+		{
+			name: "коммиты совпали",
+			git: &fakeGit{commits: []commitReply{
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+			}},
+			mode:    DiffCommit,
+			commits: 2,
+		},
+		{
+			name: "коммиты различаются",
+			git: &fakeGit{commits: []commitReply{
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+				{oid: "bbb", res: gitexec.Result{Exit: 0}},
+			}},
+			mode:    DiffCommit,
+			keep:    true,
+			commits: 2,
+		},
+		{
+			name: "неизвестный режим",
+			git: &fakeGit{commits: []commitReply{
+				{oid: "aaa", res: gitexec.Result{Exit: 0}},
+				{oid: "bbb", res: gitexec.Result{Exit: 0}},
+			}},
+			fail:    true,
+			commits: 2,
+			text:    "invalid diff mode",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logged []string
+			got, err := Resolve().
+				Workspace(root).
+				Git(tc.git).
+				Log(func(s string) { logged = append(logged, s) }).
+				HasDiff("test", "master", tc.mode).
+				Find(context.Background())
+			if tc.fail {
+				if err == nil || got != nil || !strings.Contains(err.Error(), tc.text) {
+					t.Fatalf("got %v err %v", got, err)
+				}
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if tc.keep && len(got) != 1 {
+					t.Fatalf("dropped %v", dirsOf(got))
+				}
+				if !tc.keep && len(got) != 0 {
+					t.Fatalf("kept %v", dirsOf(got))
+				}
+			}
+			if len(tc.git.commitRevs) != tc.commits {
+				t.Fatalf("rev-parse calls %v", tc.git.commitRevs)
+			}
+			if len(tc.git.diffArgs) != tc.diffs {
+				t.Fatalf("diff calls %v", tc.git.diffArgs)
+			}
+			if tc.commits > 0 && tc.git.commitRevs[0] != "test" {
+				t.Fatalf("source rev %q", tc.git.commitRevs[0])
+			}
+			if tc.commits > 1 && tc.git.commitRevs[1] != "master" {
+				t.Fatalf("target rev %q", tc.git.commitRevs[1])
+			}
+			if tc.diffs == 1 && tc.git.diffArgs[0] != "aaa bbb" {
+				t.Fatalf("diff args %q", tc.git.diffArgs[0])
+			}
+			if tc.name == "деревья различаются" && (len(logged) != 3 || logged[0] != "aaa\n" || logged[2] != "diff\n") {
+				t.Fatalf("log %q", logged)
+			}
+		})
+	}
+}
+
 // boomGit — GitExecutor, чей VerifyQuiet считает вызовы и падает.
 type boomGit struct {
 	onVerify func()
@@ -349,6 +576,14 @@ func (b boomGit) VerifyQuiet(context.Context, string, string) (bool, gitexec.Res
 
 func (boomGit) SymbolicHead(context.Context, string) (string, gitexec.Result, error) {
 	return "", gitexec.Result{}, nil
+}
+
+func (boomGit) RevParseCommit(context.Context, string, string) (string, gitexec.Result, error) {
+	return "", gitexec.Result{}, nil
+}
+
+func (boomGit) DiffQuiet(context.Context, string, string, string) (gitexec.Result, error) {
+	return gitexec.Result{}, nil
 }
 
 func (boomGit) RemoteNames(context.Context, string) ([]string, gitexec.Result, error) {

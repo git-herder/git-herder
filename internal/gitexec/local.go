@@ -55,6 +55,39 @@ func SymbolicHead(ctx context.Context, dir string) (name string, res Result, err
 	return name, res, nil
 }
 
+// RevParseCommit выполняет git rev-parse --verify --quiet -- <rev>^{commit}.
+// Код 0 — идентификатор: stdout без одного завершающего перевода строки.
+// Ненулевой код процесса — err равен nil: вызывающий решает, отсев это или ошибка.
+// Сбой запуска — err и код 0.
+func RevParseCommit(ctx context.Context, dir, rev string) (oid string, res Result, err error) {
+	leave := logging.Enter("dir", dir, "rev", rev)
+	defer func() { leave("oid", oid, "exit", res.Exit, "err", err) }()
+	res, err = runResult(ctx, dir, []string{"rev-parse", "--verify", "--quiet", "--", rev + "^{commit}"})
+	if err != nil && res.Exit == 0 {
+		return "", res, err
+	}
+	if res.Exit != 0 {
+		return "", res, nil
+	}
+	return commitID(res.Stdout), res, nil
+}
+
+// DiffQuiet выполняет git diff --quiet <source> <target> --.
+// Код процесса остаётся в Result. Классификацию делает вызывающий.
+func DiffQuiet(ctx context.Context, dir, source, target string) (res Result, err error) {
+	leave := logging.Enter("dir", dir, "source", source, "target", target)
+	defer func() { leave("exit", res.Exit, "err", err) }()
+	return runResult(ctx, dir, []string{"diff", "--quiet", source, target, "--"})
+}
+
+// commitID снимает один завершающий перевод строки. Остальной текст не трогает.
+func commitID(stdout string) string {
+	if strings.HasSuffix(stdout, "\r\n") {
+		return strings.TrimSuffix(stdout, "\r\n")
+	}
+	return strings.TrimSuffix(stdout, "\n")
+}
+
 // HeadCommitQuiet читает идентификатор HEAD.
 // Код 0 — идентификатор. Код 1 — коммита нет. Иной код и сбой запуска — ошибка.
 func HeadCommitQuiet(ctx context.Context, dir string) (oid string, missing bool, res Result, err error) {

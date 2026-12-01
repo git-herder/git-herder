@@ -114,6 +114,25 @@ func (r *Resolver) HasBranch(branch string) *Resolver {
 	return r
 }
 
+// DiffMode — разделитель --has-diff.
+type DiffMode int
+
+const (
+	// DiffDirect — две точки: сравнение деревьев коммитов.
+	DiffDirect DiffMode = iota + 1
+	// DiffCommit — три точки: идентификаторы коммитов различаются.
+	DiffCommit
+)
+
+// HasDiff оставляет копии с непустым различием пары рефов.
+// Повтор метода контрактом не описан.
+func (r *Resolver) HasDiff(source, target string, mode DiffMode) *Resolver {
+	r.criteria = append(r.criteria, func(ctx context.Context, c Copy) (bool, error) {
+		return keepHasDiff(ctx, r.executor(), r.log, c.Dir, source, target, mode)
+	})
+	return r
+}
+
 // OnBranch оставляет копии, стоящие на ветке <branch> сейчас.
 // Отделённый HEAD и другая ветка — отсев, не ошибка.
 func (r *Resolver) OnBranch(branch string) *Resolver {

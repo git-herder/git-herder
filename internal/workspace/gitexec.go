@@ -12,6 +12,8 @@ import (
 type GitExecutor interface {
 	VerifyQuiet(ctx context.Context, dir, rev string) (ok bool, res gitexec.Result, err error)
 	SymbolicHead(ctx context.Context, dir string) (name string, res gitexec.Result, err error)
+	RevParseCommit(ctx context.Context, dir, rev string) (oid string, res gitexec.Result, err error)
+	DiffQuiet(ctx context.Context, dir, source, target string) (res gitexec.Result, err error)
 	RemoteNames(ctx context.Context, dir string) (names []string, res gitexec.Result, err error)
 	RemoteURL(ctx context.Context, dir, name string) (remoteURL string, missing bool, output string, err error)
 	RemotePushURL(ctx context.Context, dir, name string) (remoteURL string, missing bool, output string, err error)
@@ -26,6 +28,14 @@ func (execGit) VerifyQuiet(ctx context.Context, dir, rev string) (bool, gitexec.
 
 func (execGit) SymbolicHead(ctx context.Context, dir string) (string, gitexec.Result, error) {
 	return gitexec.SymbolicHead(ctx, dir)
+}
+
+func (execGit) RevParseCommit(ctx context.Context, dir, rev string) (string, gitexec.Result, error) {
+	return gitexec.RevParseCommit(ctx, dir, rev)
+}
+
+func (execGit) DiffQuiet(ctx context.Context, dir, source, target string) (gitexec.Result, error) {
+	return gitexec.DiffQuiet(ctx, dir, source, target)
 }
 
 func (execGit) RemoteNames(ctx context.Context, dir string) ([]string, gitexec.Result, error) {
