@@ -17,6 +17,7 @@ import (
 	_ "github.com/git-herder/git-herder/internal/cli/push"
 	_ "github.com/git-herder/git-herder/internal/cli/remote"
 	reportcmd "github.com/git-herder/git-herder/internal/cli/report"
+	_ "github.com/git-herder/git-herder/internal/cli/skill"
 	_ "github.com/git-herder/git-herder/internal/cli/switch"
 	_ "github.com/git-herder/git-herder/internal/cli/sync"
 	"github.com/git-herder/git-herder/internal/diag/logging"

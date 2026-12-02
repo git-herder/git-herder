@@ -186,10 +186,13 @@ func ExitCodeFromError(err error) int {
 	if errors.As(err, &ec) {
 		return ec.Code
 	}
-	// Cobra usage / unknown subcommand
-	if strings.Contains(err.Error(), "unknown command") ||
-		strings.Contains(err.Error(), "required flag") ||
-		strings.Contains(err.Error(), "accepts") {
+	// Cobra usage / unknown subcommand / неизвестный флаг
+	msg := err.Error()
+	if strings.Contains(msg, "unknown command") ||
+		strings.Contains(msg, "unknown flag") ||
+		strings.Contains(msg, "unknown shorthand flag") ||
+		strings.Contains(msg, "required flag") ||
+		strings.Contains(msg, "accepts") {
 		return 2
 	}
 	return 1
